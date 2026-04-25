@@ -1,0 +1,662 @@
+<!DOCTYPE html>
+<html lang="ja" class="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>材料原価計算ツール</title>
+  
+  <!-- Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&family=Noto+Sans+JP:wght@300;400;500;700&display=swap" rel="stylesheet">
+  
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Outfit', 'Noto Sans JP', 'sans-serif'],
+          },
+          colors: {
+            brand: {
+              50: '#eff6ff',
+              100: '#dbeafe',
+              400: '#60a5fa',
+              500: '#3b82f6',
+              600: '#2563eb',
+              900: '#1e3a8a',
+            }
+          },
+          animation: {
+            'fade-in': 'fadeIn 0.3s ease-out',
+            'slide-up': 'slideUp 0.4s ease-out',
+          },
+          keyframes: {
+            fadeIn: {
+              '0%': { opacity: '0' },
+              '100%': { opacity: '1' },
+            },
+            slideUp: {
+              '0%': { opacity: '0', transform: 'translateY(20px)' },
+              '100%': { opacity: '1', transform: 'translateY(0)' },
+            }
+          }
+        }
+      }
+    }
+  </script>
+
+  <style>
+    body {
+      background: linear-gradient(135deg, #0f172a 0%, #1e1b4b 100%);
+      background-attachment: fixed;
+      color: #f8fafc;
+    }
+    
+    .glass-panel {
+      background: rgba(255, 255, 255, 0.05);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+    }
+
+    .custom-scrollbar::-webkit-scrollbar {
+      width: 8px;
+    }
+    .custom-scrollbar::-webkit-scrollbar-track {
+      background: rgba(255, 255, 255, 0.05);
+      border-radius: 4px;
+    }
+    .custom-scrollbar::-webkit-scrollbar-thumb {
+      background: rgba(255, 255, 255, 0.2);
+      border-radius: 4px;
+    }
+    .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+      background: rgba(255, 255, 255, 0.3);
+    }
+    
+    /* Toggle switch styles */
+    .toggle-checkbox:checked {
+      right: 0;
+      border-color: #3b82f6;
+    }
+    .toggle-checkbox:checked + .toggle-label {
+      background-color: #3b82f6;
+    }
+    .toggle-checkbox:checked + .toggle-label:after {
+      transform: translateX(100%);
+      border-color: white;
+    }
+    
+    #search-dropdown {
+      display: none;
+    }
+    #search-dropdown.active {
+      display: block;
+    }
+  </style>
+</head>
+<body class="min-h-screen p-4 md:p-8 flex items-center justify-center font-sans antialiased">
+  
+  <div class="w-full max-w-4xl animate-slide-up">
+    <!-- Header -->
+    <header class="mb-8 text-center">
+      <h1 class="text-4xl md:text-5xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-blue-400 to-purple-400 tracking-tight mb-2">
+        材料原価計算
+      </h1>
+      <p class="text-slate-400 text-sm md:text-base">CSVデータ読み込み版</p>
+    </header>
+
+    <!-- Main Container -->
+    <main class="glass-panel rounded-3xl p-6 md:p-8 relative overflow-hidden">
+      
+      <!-- Decorative gradients -->
+      <div class="absolute -top-40 -right-40 w-80 h-80 bg-blue-500 rounded-full mix-blend-multiply filter blur-[128px] opacity-40 animate-pulse"></div>
+      <div class="absolute -bottom-40 -left-40 w-80 h-80 bg-purple-500 rounded-full mix-blend-multiply filter blur-[128px] opacity-40 animate-pulse" style="animation-delay: 2s;"></div>
+
+      <div class="relative z-10 grid grid-cols-1 md:grid-cols-12 gap-8">
+        
+        <!-- Left Column: Input Form -->
+        <div class="md:col-span-5 space-y-6">
+          <div class="glass-panel p-5 rounded-2xl">
+            <h2 class="text-lg font-semibold text-white mb-4 flex items-center gap-2">
+              <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 text-blue-400" viewBox="0 0 20 20" fill="currentColor">
+                <path fill-rule="evenodd" d="M10 3a1 1 0 011 1v5h5a1 1 0 110 2h-5v5a1 1 0 11-2 0v-5H4a1 1 0 110-2h5V4a1 1 0 011-1z" clip-rule="evenodd" />
+              </svg>
+              アイテム追加
+            </h2>
+            
+            <form id="add-form" class="space-y-4">
+              <!-- Material Search -->
+              <div class="relative">
+                <label for="material-search" class="block text-xs font-medium text-slate-300 mb-1">材料名</label>
+                <div class="relative">
+                  <input type="text" id="material-search" autocomplete="off" placeholder="材料を検索..." 
+                    class="w-full bg-slate-800/50 border border-slate-600 rounded-xl px-4 py-3 text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all">
+                  
+                  <!-- Dropdown List -->
+                  <div id="search-dropdown" class="absolute z-20 w-full mt-2 bg-slate-800 border border-slate-600 rounded-xl shadow-2xl max-h-60 overflow-y-auto custom-scrollbar">
+                    <ul id="dropdown-list" class="py-1">
+                      <!-- Dropdown items will be populated here -->
+                    </ul>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Selected Material Info (Hidden initially) -->
+              <div id="selected-info" class="hidden bg-slate-800/50 rounded-xl p-3 border border-blue-500/30">
+                <div class="text-xs text-slate-400">単価</div>
+                <div class="text-lg font-semibold text-blue-400">¥<span id="display-price">0</span><span class="text-sm font-normal text-slate-400" id="display-unit"></span></div>
+              </div>
+
+              <!-- Quantity Input -->
+              <div>
+                <label for="quantity" class="block text-xs font-medium text-slate-300 mb-1">数量</label>
+                <div class="flex items-center space-x-2">
+                  <button type="button" id="btn-minus" class="bg-slate-700 hover:bg-slate-600 text-white w-10 h-10 rounded-lg flex items-center justify-center transition-colors">
+                    -
+                  </button>
+                  <input type="number" id="quantity" min="1" value="1" 
+                    class="flex-1 bg-slate-800/50 border border-slate-600 rounded-xl px-4 py-2 text-center text-white focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent">
+                  <button type="button" id="btn-plus" class="bg-slate-700 hover:bg-slate-600 text-white w-10 h-10 rounded-lg flex items-center justify-center transition-colors">
+                    +
+                  </button>
+                </div>
+              </div>
+
+              <!-- Submit Button -->
+              <button type="submit" id="add-btn" disabled 
+                class="w-full bg-gradient-to-r from-blue-600 to-blue-500 hover:from-blue-500 hover:to-blue-400 disabled:from-slate-700 disabled:to-slate-700 disabled:text-slate-400 disabled:cursor-not-allowed text-white font-medium py-3 px-4 rounded-xl shadow-lg transform transition-all active:scale-95 flex items-center justify-center gap-2">
+                <span>リストに追加</span>
+              </button>
+            </form>
+          </div>
+          
+          <!-- Tax Toggle -->
+          <div class="glass-panel p-4 rounded-2xl flex items-center justify-between">
+            <span class="text-sm font-medium text-slate-300">消費税 (10%)</span>
+            <div class="flex items-center">
+              <span class="text-xs text-slate-400 mr-2" id="tax-label-ex">税抜</span>
+              <div class="relative inline-block w-12 mr-2 align-middle select-none transition duration-200 ease-in">
+                <input type="checkbox" name="toggle" id="tax-toggle" class="toggle-checkbox absolute block w-6 h-6 rounded-full bg-white border-4 appearance-none cursor-pointer transition-transform duration-300 ease-in-out"/>
+                <label for="tax-toggle" class="toggle-label block overflow-hidden h-6 rounded-full bg-slate-600 cursor-pointer transition-colors duration-300 ease-in-out"></label>
+              </div>
+              <span class="text-xs text-slate-300 font-bold" id="tax-label-in">税込</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right Column: List & Total -->
+        <div class="md:col-span-7 flex flex-col h-full">
+          <div class="flex-1 glass-panel rounded-2xl p-5 mb-6 flex flex-col">
+            <h2 class="text-lg font-semibold text-white mb-4 flex items-center gap-2">
+              <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 text-purple-400" viewBox="0 0 20 20" fill="currentColor">
+                <path d="M9 2a1 1 0 000 2h2a1 1 0 100-2H9z" />
+                <path fill-rule="evenodd" d="M4 5a2 2 0 012-2 3 3 0 003 3h2a3 3 0 003-3 2 2 0 012 2v11a2 2 0 01-2 2H6a2 2 0 01-2-2V5zm3 4a1 1 0 000 2h.01a1 1 0 100-2H7zm3 0a1 1 0 000 2h3a1 1 0 100-2h-3zm-3 4a1 1 0 100 2h.01a1 1 0 100-2H7zm3 0a1 1 0 100 2h3a1 1 0 100-2h-3z" clip-rule="evenodd" />
+              </svg>
+              計算リスト
+            </h2>
+            
+            <div class="flex-1 overflow-hidden flex flex-col">
+              <!-- Table Header -->
+              <div class="grid grid-cols-12 gap-2 text-xs font-medium text-slate-400 border-b border-slate-700 pb-2 mb-2 px-2">
+                <div class="col-span-6">材料名</div>
+                <div class="col-span-2 text-center">単価</div>
+                <div class="col-span-1 text-center">数量</div>
+                <div class="col-span-2 text-right">小計</div>
+                <div class="col-span-1"></div>
+              </div>
+              
+              <!-- List Items -->
+              <div id="cart-list" class="flex-1 overflow-y-auto custom-scrollbar px-2 space-y-2 pb-4 min-h-[200px]">
+                <div id="empty-state" class="h-full flex flex-col items-center justify-center text-slate-500 py-10">
+                  <svg xmlns="http://www.w3.org/2000/svg" class="h-12 w-12 mb-3 opacity-50" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" />
+                  </svg>
+                  <p>材料が追加されていません</p>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Total Calculation -->
+          <div class="glass-panel p-6 rounded-2xl border-t-4 border-blue-500 relative overflow-hidden group">
+            <div class="absolute inset-0 bg-gradient-to-r from-blue-600/10 to-purple-600/10 opacity-0 group-hover:opacity-100 transition-opacity duration-500"></div>
+            <div class="relative z-10 flex justify-between items-end">
+              <div>
+                <p class="text-sm text-slate-400 font-medium mb-1">合計金額 <span id="total-tax-label" class="text-xs bg-slate-700 px-2 py-0.5 rounded text-white ml-2">税抜</span></p>
+                <p class="text-xs text-slate-500">アイテム数: <span id="total-items">0</span></p>
+              </div>
+              <div class="text-right">
+                <span class="text-2xl text-blue-400 font-bold mr-1">¥</span>
+                <span id="total-price" class="text-5xl font-bold text-white tracking-tight drop-shadow-lg">0</span>
+              </div>
+            </div>
+          </div>
+        </div>
+        
+      </div>
+    </main>
+  </div>
+
+  <script>
+    // State
+    let materials = [];
+    let cart = [];
+    let isTaxIncluded = false;
+    const TAX_RATE = 0.10;
+    let selectedMaterial = null;
+
+    // DOM Elements
+    const searchInput = document.getElementById('material-search');
+    const dropdownMenu = document.getElementById('search-dropdown');
+    const dropdownList = document.getElementById('dropdown-list');
+    const selectedInfo = document.getElementById('selected-info');
+    const displayPrice = document.getElementById('display-price');
+    const displayUnit = document.getElementById('display-unit');
+    const quantityInput = document.getElementById('quantity');
+    const addBtn = document.getElementById('add-btn');
+    const cartList = document.getElementById('cart-list');
+    const emptyState = document.getElementById('empty-state');
+    const totalPriceEl = document.getElementById('total-price');
+    const totalItemsEl = document.getElementById('total-items');
+    const taxToggle = document.getElementById('tax-toggle');
+    const taxLabelEx = document.getElementById('tax-label-ex');
+    const taxLabelIn = document.getElementById('tax-label-in');
+    const totalTaxLabel = document.getElementById('total-tax-label');
+
+    // Formatter
+    const formatCurrency = (num) => {
+      return new Intl.NumberFormat('ja-JP').format(Math.round(num));
+    };
+
+    // Initialization
+    function init() {
+      materials = [
+        { name: "松1・2等 生 18x45x2730", unit_price: 150, unit: "m2" },
+        { name: "松1・2等 生 18x105x2730", unit_price: 356, unit: "m2" },
+        { name: "松1・2等 生 12x45x3650", unit_price: 137, unit: "m2" },
+        { name: "松1・2等 生 18x45x3650 (15入れ/1束)", unit_price: 205, unit: "m2" },
+        { name: "松1・2等 生 18x105x3650 (5入れ/1束)", unit_price: 472, unit: "m2" },
+        { name: "松1・2等 生 30x45x3650", unit_price: 335, unit: "m2" },
+        { name: "松1・2等 生 30x105x3650", unit_price: 787, unit: "m2" },
+        { name: "松1・2等 生 45x45x3650", unit_price: 506, unit: "m2" },
+        { name: "松1・2等 生 45x105x3650", unit_price: 1176, unit: "m2" },
+        { name: "松1・2等 生 105x105x3650", unit_price: 2750, unit: "m2" },
+        { name: "松1・2等 KD S4S 30x45x2800", unit_price: 369, unit: "m2" },
+        { name: "松1・2等 KD S4S 30x105x2800", unit_price: 855, unit: "m2" },
+        { name: "松1・2等 KD S4S 105x105x2800", unit_price: 3003, unit: "m" },
+        { name: "松1・2等 KD S4S 18x45x3650 (10入れ/1束)", unit_price: 292, unit: "m2" },
+        { name: "松1・2等 KD S4S 18x105x3650 (5入れ/1束)", unit_price: 671, unit: "m2" },
+        { name: "松1・2等 KD S4S 30x45x3650", unit_price: 476, unit: "m*" },
+        { name: "松1・2等 KD S4S 30x105x3650", unit_price: 1118, unit: "m*" },
+        { name: "松1・2等 KD S4S 45x45x3650", unit_price: 719, unit: "m2" },
+        { name: "松1・2等 KD S4S 45x105x3650", unit_price: 1672, unit: "m2" },
+        { name: "松1・2等 KD S4S 105x105x3650", unit_price: 3907, unit: "m2" },
+        { name: "松1・2等 KD S4S 105x150x3650 (在庫外品)", unit_price: 6417, unit: "m*" },
+        { name: "松1・2等 KD S4S 105x180x3650 (在庫外品)", unit_price: 7700, unit: "m2" },
+        { name: "松1・2等 KD S4S 105x210x3650 (在庫外品)", unit_price: 8984, unit: "㎡" },
+        { name: "松1・2等 KD-S4S 105x240x3650 (在庫外品)", unit_price: 10267, unit: "㎡" },
+        { name: "松1・2等 KD-S4S 105x270x3650 (在庫外品)", unit_price: 11551, unit: "m2" },
+        { name: "松1・2等 KD-S4S 105x300x3650 (在庫外品)", unit_price: 12834, unit: "m2" },
+        { name: "通気胴縁 KD-S4S 18x45x3650 (在庫外品)", unit_price: 437, unit: "m2" },
+        { name: "通気貫 KD-S4S 18x105x3650 (在庫外品)", unit_price: 994, unit: "m2" },
+        { name: "防腐土台 105x105x3650", unit_price: 5500, unit: "本" },
+        { name: "針葉樹構造用合板CD4☆ 12 910x1820", unit_price: 1800, unit: "枚" },
+        { name: "針葉樹構造用合板(実) 24 910x1820", unit_price: 4000, unit: "枚" },
+        { name: "針葉樹構造用合板(実) 28 1820x910", unit_price: 4500, unit: "枚" },
+        { name: "OSB 9 910x1820", unit_price: 1700, unit: "枚" },
+        { name: "OSB 9 910x2440", unit_price: 1800, unit: "枚" },
+        { name: "OSB 9 910x2730", unit_price: 1900, unit: "枚" },
+        { name: "OSB 9 3030x910", unit_price: 2000, unit: "枚" },
+        { name: "ラワンベニヤ 2.5 910x1820", unit_price: 720, unit: "枚" },
+        { name: "ラワンベニヤ 4 1820x910", unit_price: 940, unit: "枚" },
+        { name: "ラワンベニヤ 5.5 1820x910", unit_price: 1200, unit: "枚" },
+        { name: "ラワンベニヤ 9 910x1820", unit_price: 1500, unit: "枚" },
+        { name: "ラワンベニヤT2/G2 12 910x1820", unit_price: 1850, unit: "枚" },
+        { name: "シナベニヤ 4 1820x910", unit_price: 1860, unit: "枚" },
+        { name: "シナベニヤ 5.5 1820x910", unit_price: 2350, unit: "枚" },
+        { name: "シナランバー 15 1820x910", unit_price: 4140, unit: "枚" },
+        { name: "シナランバー 18 910x1820", unit_price: 4410, unit: "枚" },
+        { name: "シナランバー 24 1820x910", unit_price: 5040, unit: "枚" },
+        { name: "シナランバー 30 910x1820", unit_price: 7200, unit: "枚" },
+        { name: "シナランバー 18 2440x1220", unit_price: 7840, unit: "枚" },
+        { name: "シナランバー 24 2440x1220", unit_price: 9280, unit: "枚" },
+        { name: "シナランバー 30 1220x2440", unit_price: 14080, unit: "枚" },
+        { name: "シナ小ロテープ 18mm 50m", unit_price: 2600, unit: "巻" },
+        { name: "シナ小ロテープ 24mm 50m", unit_price: 3300, unit: "巻" },
+        { name: "タイカボード ベベル 9.5 3x6", unit_price: 480, unit: "枚" },
+        { name: "タイカボード ベベル 9.5 3x8 (在庫外)", unit_price: 640, unit: "枚" },
+        { name: "タイカボード ベベル 9.5 3x9 (在庫外)", unit_price: 720, unit: "枚" },
+        { name: "タイカボード ベベル 12.5 3x6", unit_price: 580, unit: "枚" },
+        { name: "タイカボード ベベル 12.5 3x8 (在庫外)", unit_price: 780, unit: "枚" },
+        { name: "タイカボード ベベル 12.5 3x9 (在庫外)", unit_price: 870, unit: "枚" },
+        { name: "タイカボード ベベル 12.5 3x10 (在庫外)", unit_price: 970, unit: "枚" },
+        { name: "タイカボード ベベル 15 3x6 (在庫外)", unit_price: 1000, unit: "枚" },
+        { name: "タイカボード ベベル 15 3x8 (在庫外)", unit_price: 1350, unit: "枚" },
+        { name: "タイカボードタイプZ 12.5 3x6 (在庫外)", unit_price: 1000, unit: "枚" },
+        { name: "タイカボードタイプZ 12.5 3x8 (在庫外)", unit_price: 1350, unit: "枚" },
+        { name: "タイカボードタイプZ 12.5 3x9 (在庫外)", unit_price: 1500, unit: "枚" },
+        { name: "タイカボードタイプZ 15 3x6 (在庫外)", unit_price: 1100, unit: "枚" },
+        { name: "タイカボードタイプZ 15 3x8 (在庫外)", unit_price: 1500, unit: "枚" },
+        { name: "タイカボードタイプZ 15 3x9 (在庫外)", unit_price: 1650, unit: "枚" },
+        { name: "ジプトン 9.5 1.5x3", unit_price: 1800, unit: "坪" },
+        { name: "アスノンキング 平 11 3x6", unit_price: 1900, unit: "枚" },
+        { name: "アスノンキング 有孔 11 3x6", unit_price: 2900, unit: "枚" },
+        { name: "ブルズ天井見切り F3-10", unit_price: 90, unit: "本" },
+        { name: "フクビ天井見切り F3-13", unit_price: 90, unit: "本" },
+        { name: "創建ワンタッチライナー10", unit_price: 180, unit: "本" },
+        { name: "スタイロフォームIB 20 3x6", unit_price: 820, unit: "枚" },
+        { name: "スタイロフォームIB 25 3x6", unit_price: 1025, unit: "枚" },
+        { name: "スタイロフォームBⅡ (在庫外品)", unit_price: 42, unit: "mm" },
+        { name: "スタイロエース (在庫外品)", unit_price: 46, unit: "mm" },
+        { name: "グラスウール 16KHG 105 910ロール", unit_price: 6800, unit: "本" },
+        { name: "グラスウール 16KHG 105 425カット", unit_price: 6800, unit: "本" },
+        { name: "グラスウール 16KHG 105 395カット", unit_price: 6800, unit: "本" },
+        { name: "ブルズ透湿防水シート 1mx50m", unit_price: 3200, unit: "本" },
+        { name: "ポリロンフィルム 0.1 W", unit_price: 3500, unit: "本" },
+        { name: "ダンタイト 10 0.2 1mx50m", unit_price: 4800, unit: "本" },
+        { name: "ダンタイト 21 0.2 2.1mx48m", unit_price: 9400, unit: "本" },
+        { name: "養生シート 1mx50m", unit_price: 1300, unit: "本" },
+        { name: "セメダイン ツーバイシート 1mx30m", unit_price: 4000, unit: "本" },
+        { name: "ブルーシート 2Kx3K", unit_price: 450, unit: "枚" },
+        { name: "北陽 養生ボード 1.8 3x6", unit_price: 380, unit: "枚" },
+        { name: "JSP Pボード 2.0 3x6", unit_price: 550, unit: "枚" },
+        { name: "大建 吸ホル養生ボード 6.0 3x6", unit_price: 460, unit: "枚" },
+        { name: "ブルズ養生テープ 48mmx25m", unit_price: 300, unit: "ケ" },
+        { name: "積水養生テープ 50mmx25m", unit_price: 300, unit: "ケ" },
+        { name: "エースクロス #011ブラック 50mmx20m", unit_price: 450, unit: "ケ" },
+        { name: "ブチルテープ 片面 50mmx20m", unit_price: 500, unit: "ケ" },
+        { name: "住化防水テープ ホワイト 50mmx20m", unit_price: 500, unit: "ケ" },
+        { name: "ポリパワーマスカ L2700x25m", unit_price: 750, unit: "ケ" },
+        { name: "日東 マスキングテープ 赤 18mmx18m", unit_price: 90, unit: "ケ" },
+        { name: "マスキングテープ 青 18mm", unit_price: 80, unit: "ケ" },
+        { name: "シリコンコーキング クリア", unit_price: 450, unit: "本" },
+        { name: "セメダイン変成シリコン POSシールLM", unit_price: 450, unit: "本" },
+        { name: "セメダイン 白ボンド 3kg 605", unit_price: 1000, unit: "ケ" },
+        { name: "セメダイン ネタボンド UM600 1100g", unit_price: 800, unit: "本" },
+        { name: "協和 換気フード KS-71PEN30 SG", unit_price: 1600, unit: "ケ" },
+        { name: "協和 換気フード KS-72P SG", unit_price: 280, unit: "ケ" },
+        { name: "協和 換気フード KS-82P SG", unit_price: 750, unit: "ケ" },
+        { name: "協和 プッシュ式レジスター KS-6040P2 SG", unit_price: 1200, unit: "ケ" },
+        { name: "天井点検口 ホワイト 450x450", unit_price: 1850, unit: "ケ" },
+        { name: "天井点検口 シルバー 450x450", unit_price: 1500, unit: "ケ" },
+        { name: "床下点検口 ブロンズ 450x450", unit_price: 3400, unit: "ケ" },
+        { name: "床下点検口 ブロンズ 600x600", unit_price: 4200, unit: "ケ" },
+        { name: "イーヴスベンツ 1220 21mm", unit_price: 850, unit: "本" },
+        { name: "オリジナル軒換気H 18mm", unit_price: 800, unit: "本" },
+        { name: "Vスペーサー(100入り) 2mm", unit_price: 1500, unit: "箱" },
+        { name: "Vスペーサー(50入り) 4mm", unit_price: 1500, unit: "箱" },
+        { name: "ブルズ UB枠 165mm", unit_price: 7000, unit: "セット" },
+        { name: "ブルズ UB枠 135mm", unit_price: 6000, unit: "セット" },
+        { name: "ブルズ UB横枠 163mm", unit_price: 1500, unit: "セット" },
+        { name: "ブルズ UB横枠 133mm", unit_price: 1100, unit: "セット" },
+        { name: "大建 押入棚 3尺 ホワイト", unit_price: 4224, unit: "セット" },
+        { name: "大建 押入枕棚 3尺 ホワイト", unit_price: 2640, unit: "セット" },
+        { name: "大建 ハンガーパイプ 3尺 ホワイト", unit_price: 759, unit: "セット" },
+        { name: "大建 押入棚 4.5尺 ホワイト", unit_price: 5676, unit: "セット" },
+        { name: "大建 押入枕棚 4.5尺 ホワイト", unit_price: 3630, unit: "セット" },
+        { name: "大建 ハンガーパイプ 4.5尺 ホワイト", unit_price: 1089, unit: "セット" },
+        { name: "大建 押入棚 6尺 ホワイト", unit_price: 5940, unit: "セット" },
+        { name: "大建 押入枕棚 6尺 ホワイト", unit_price: 3828, unit: "セット" },
+        { name: "大建 ハンガーパイプ 6尺 ホワイト", unit_price: 1155, unit: "セット" },
+        { name: "大建 押入棚 9尺 ホワイト", unit_price: 11550, unit: "セット" },
+        { name: "大建 押入枕棚 9尺 ホワイト", unit_price: 7128, unit: "セット" },
+        { name: "大建 ハンガーパイプ 9尺 ホワイト", unit_price: 1815, unit: "セット" },
+        { name: "シーリングライト 6畳用", unit_price: 4000, unit: "個" },
+        { name: "シーリングライト 8畳用", unit_price: 4500, unit: "台" },
+        { name: "LIXIL アメージュ(HKD) 手洗付 200芯", unit_price: 53000, unit: "台" },
+        { name: "LIXIL アメージュ(HKD) 手洗付 床リモデル", unit_price: 72000, unit: "台" },
+        { name: "LIXIL アメージュ手洗付 壁排水", unit_price: 85000, unit: "台" },
+        { name: "パナ ビューティートワレ CH951SWS", unit_price: 15500, unit: "台" },
+        { name: "大建 グラビオ 3×6 (LA-11/12)", unit_price: 6200, unit: "枚" },
+        { name: "大建 グラビオ 3×8 (LA-11/12)", unit_price: 7200, unit: "枚" },
+        { name: "セメダイン ボードロック310", unit_price: 500, unit: "本" },
+        { name: "セメダイン ボードテープ310", unit_price: 450, unit: "ケ" },
+        { name: "高級ガラ袋(オレンジ) 600x900", unit_price: 50, unit: "枚" }
+      ];
+      
+      if(materials.length > 0) {
+        searchInput.placeholder = `材料を検索... (全${materials.length}件)`;
+      } else {
+        searchInput.placeholder = "データが見つかりません";
+      }
+      setupEventListeners();
+    }
+
+    // Event Listeners
+    function setupEventListeners() {
+      // Search Input
+      searchInput.addEventListener('input', handleSearch);
+      searchInput.addEventListener('focus', () => {
+        if(searchInput.value) handleSearch();
+      });
+      
+      // Close dropdown when clicking outside
+      document.addEventListener('click', (e) => {
+        if (!searchInput.contains(e.target) && !dropdownMenu.contains(e.target)) {
+          dropdownMenu.classList.remove('active');
+        }
+      });
+
+      // Quantity buttons
+      document.getElementById('btn-minus').addEventListener('click', () => {
+        if (quantityInput.value > 1) quantityInput.value--;
+      });
+      document.getElementById('btn-plus').addEventListener('click', () => {
+        quantityInput.value++;
+      });
+
+      // Add Form
+      document.getElementById('add-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        addToCart();
+      });
+
+      // Tax Toggle
+      taxToggle.addEventListener('change', (e) => {
+        isTaxIncluded = e.target.checked;
+        if(isTaxIncluded) {
+          taxLabelIn.classList.replace('text-slate-400', 'text-white');
+          taxLabelIn.classList.replace('font-normal', 'font-bold');
+          taxLabelEx.classList.replace('text-white', 'text-slate-400');
+          taxLabelEx.classList.replace('font-bold', 'font-normal');
+          totalTaxLabel.textContent = '税込';
+          totalTaxLabel.classList.replace('bg-slate-700', 'bg-blue-600');
+        } else {
+          taxLabelEx.classList.replace('text-slate-400', 'text-white');
+          taxLabelEx.classList.replace('font-normal', 'font-bold');
+          taxLabelIn.classList.replace('text-white', 'text-slate-400');
+          taxLabelIn.classList.replace('font-bold', 'font-normal');
+          totalTaxLabel.textContent = '税抜';
+          totalTaxLabel.classList.replace('bg-blue-600', 'bg-slate-700');
+        }
+        updateCartDisplay();
+      });
+    }
+
+    // Handle Search functionality
+    function handleSearch() {
+      const query = searchInput.value.toLowerCase().trim();
+      
+      if (!query) {
+        dropdownMenu.classList.remove('active');
+        return;
+      }
+
+      // スペース区切りの複数キーワード検索に対応
+      const keywords = query.split(/\s+/);
+      
+      const results = materials.filter(m => {
+        const targetName = m.name.toLowerCase();
+        return keywords.every(kw => targetName.includes(kw));
+      }).slice(0, 50);
+      
+      dropdownList.innerHTML = '';
+      
+      if (results.length === 0) {
+        const li = document.createElement('li');
+        li.className = 'px-4 py-3 text-sm text-slate-400 text-center';
+        li.textContent = '見つかりませんでした';
+        dropdownList.appendChild(li);
+      } else {
+        results.forEach(material => {
+          const li = document.createElement('li');
+          li.className = 'px-4 py-3 hover:bg-slate-700 cursor-pointer flex justify-between items-center border-b border-slate-700/50 last:border-0 transition-colors';
+          
+          // Highlight match (簡易版)
+          let highlightedName = material.name;
+          keywords.forEach(kw => {
+            if(kw) {
+              const regex = new RegExp(`(${kw})`, 'gi');
+              highlightedName = highlightedName.replace(regex, '<span class="text-blue-400 font-bold">$1</span>');
+            }
+          });
+          
+          li.innerHTML = `
+            <div class="text-sm font-medium text-slate-200 truncate pr-4" title="${material.name}">
+              ${highlightedName}
+            </div>
+            <div class="text-xs text-slate-400 whitespace-nowrap">
+              ¥${formatCurrency(material.unit_price)}${material.unit ? ' / ' + material.unit : ''}
+            </div>
+          `;
+          
+          li.addEventListener('click', () => selectMaterial(material));
+          dropdownList.appendChild(li);
+        });
+      }
+      
+      dropdownMenu.classList.add('active');
+    }
+
+    // Select Material
+    function selectMaterial(material) {
+      selectedMaterial = material;
+      searchInput.value = material.name;
+      dropdownMenu.classList.remove('active');
+      
+      // Update UI
+      displayPrice.textContent = formatCurrency(material.unit_price);
+      displayUnit.textContent = material.unit ? ` / ${material.unit}` : '';
+      selectedInfo.classList.remove('hidden');
+      selectedInfo.classList.add('animate-fade-in');
+      addBtn.disabled = false;
+      
+      quantityInput.focus();
+    }
+
+    // Add to Cart
+    function addToCart() {
+      if (!selectedMaterial) return;
+      
+      const qty = parseInt(quantityInput.value) || 1;
+      
+      const existingItemIndex = cart.findIndex(item => item.material.name === selectedMaterial.name);
+      
+      if (existingItemIndex >= 0) {
+        cart[existingItemIndex].quantity += qty;
+      } else {
+        cart.push({
+          id: Date.now().toString(),
+          material: selectedMaterial,
+          quantity: qty
+        });
+      }
+      
+      // Reset form
+      selectedMaterial = null;
+      searchInput.value = '';
+      quantityInput.value = 1;
+      selectedInfo.classList.add('hidden');
+      addBtn.disabled = true;
+      searchInput.focus();
+      
+      updateCartDisplay();
+    }
+
+    // Remove from Cart
+    function removeFromCart(id) {
+      cart = cart.filter(item => item.id !== id);
+      updateCartDisplay();
+    }
+
+    // Update Cart Display & Total
+    function updateCartDisplay() {
+      let total = 0;
+      let totalItems = 0;
+      
+      if (cart.length === 0) {
+        cartList.innerHTML = '';
+        cartList.appendChild(emptyState);
+      } else {
+        cartList.innerHTML = '';
+        
+        cart.forEach((item, index) => {
+          const itemTotal = item.material.unit_price * item.quantity;
+          total += itemTotal;
+          totalItems += item.quantity;
+          
+          const row = document.createElement('div');
+          row.className = 'grid grid-cols-12 gap-2 items-center bg-slate-800/40 hover:bg-slate-800/80 p-3 rounded-xl border border-slate-700/50 transition-colors animate-fade-in';
+          row.style.animationDelay = `${index * 0.05}s`;
+          
+          row.innerHTML = `
+            <div class="col-span-6 pr-2">
+              <div class="text-sm font-medium text-slate-200 line-clamp-2" title="${item.material.name}">${item.material.name}</div>
+            </div>
+            <div class="col-span-2 text-center text-xs text-slate-400">
+              ¥${formatCurrency(item.material.unit_price)}
+            </div>
+            <div class="col-span-1 text-center font-medium text-slate-300">
+              ${item.quantity}
+            </div>
+            <div class="col-span-2 text-right text-sm font-semibold text-blue-300">
+              ¥${formatCurrency(itemTotal)}
+            </div>
+            <div class="col-span-1 text-right">
+              <button onclick="removeFromCart('${item.id}')" class="text-slate-500 hover:text-red-400 transition-colors p-1 rounded hover:bg-red-400/10">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                </svg>
+              </button>
+            </div>
+          `;
+          
+          cartList.appendChild(row);
+        });
+      }
+      
+      const finalTotal = isTaxIncluded ? total * (1 + TAX_RATE) : total;
+      animateValue(totalPriceEl, parseInt(totalPriceEl.textContent.replace(/,/g, '')), finalTotal, 500);
+      totalItemsEl.textContent = totalItems;
+    }
+
+    // Number animation function
+    function animateValue(obj, start, end, duration) {
+      if(start === end) return;
+      let startTimestamp = null;
+      const step = (timestamp) => {
+        if (!startTimestamp) startTimestamp = timestamp;
+        const progress = Math.min((timestamp - startTimestamp) / duration, 1);
+        const easeProgress = 1 - Math.pow(1 - progress, 3);
+        const current = Math.floor(easeProgress * (end - start) + start);
+        obj.innerHTML = formatCurrency(current);
+        if (progress < 1) {
+          window.requestAnimationFrame(step);
+        } else {
+          obj.innerHTML = formatCurrency(end);
+        }
+      };
+      window.requestAnimationFrame(step);
+    }
+
+    // Boot
+    init();
+  </script>
+</body>
+</html>
